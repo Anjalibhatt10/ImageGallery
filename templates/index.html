@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <title>Image Gallery</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
+  <style>
+    :root {
+      --bg: #f0f4f8; --card: #fff; --text: #2d3748; --muted: #718096;
+      --border: #e2e8f0; --nav: #fff; --input: #fff;
+    }
+    [data-theme="dark"] {
+      --bg: #1a202c; --card: #2d3748; --text: #f7fafc; --muted: #a0aec0;
+      --border: #4a5568; --nav: #2d3748; --input: #4a5568;
+    }
+    * { transition: background 0.3s, color 0.3s; }
+    body { background: var(--bg); color: var(--text); }
+    .navbar { background: var(--nav) !important; border-bottom: 1px solid var(--border); }
+    .navbar-brand { font-weight: 800; font-size: 22px; color: var(--text) !important; }
+    .card-custom { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; margin-bottom: 24px; }
+
+    /* Welcome banner */
+    .welcome-banner { background: linear-gradient(135deg, #4c6ef5 0%, #7c3aed 100%); color: white; border-radius: 20px; padding: 48px 40px; margin: 28px 0; position: relative; overflow: hidden; }
+    .welcome-banner::before { content: '🖼'; font-size: 120px; position: absolute; right: 40px; top: -10px; opacity: 0.15; }
+    .welcome-banner h2 { font-size: 34px; font-weight: 800; margin-bottom: 8px; }
+    .welcome-banner p { opacity: 0.85; font-size: 16px; margin: 0; }
+
+    /* Stats */
+    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; text-align: center; }
+    .stat-num { font-size: 28px; font-weight: 800; color: #4c6ef5; }
+    .stat-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+
+    /* Upload */
+    .upload-zone { border: 2px dashed #4c6ef5; border-radius: 16px; padding: 40px; text-align: center; cursor: pointer; background: var(--card); transition: all 0.3s; }
+    .upload-zone.dragover { background: #ebefff; border-color: #3b5bdb; transform: scale(1.01); }
+    .upload-zone h5 { color: #4c6ef5; font-weight: 700; }
+    .upload-zone p { color: var(--muted); font-size: 14px; }
+    #fileInput { display: none; }
+
+    /* Form controls */
+    .form-control { background: var(--input); color: var(--text); border: 1px solid var(--border); border-radius: 10px; }
+    .form-control:focus { border-color: #4c6ef5; box-shadow: 0 0 0 3px rgba(76,110,245,0.15); background: var(--input); color: var(--text); }
+
+    /* Search */
+    .search-box { position: relative; }
+    .search-box input { padding-left: 42px; border-radius: 12px; height: 44px; }
+    .search-box .search-icon { position: absolute; left: 14px; top: 12px; color: var(--muted); }
+
+    /* Masonry grid */
+    .masonry { column-count: 4; column-gap: 16px; }
+    @media (max-width: 1200px) { .masonry { column-count: 3; } }
+    @media (max-width: 768px)  { .masonry { column-count: 2; } }
+    @media (max-width: 480px)  { .masonry { column-count: 1; } }
+    .masonry-item { break-inside: avoid; margin-bottom: 16px; }
+
+    /* Image card */
+    .img-card { background: var(--card); border-radius: 14px; overflow: hidden; border: 1px solid var(--border); position: relative; group: true; }
+    .img-card img { width: 100%; display: block; cursor: pointer; transition: transform 0.3s; }
+    .img-card:hover img { transform: scale(1.03); }
+    .img-card .overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); opacity: 0; transition: opacity 0.3s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .img-card:hover .overlay { opacity: 1; }
+    .img-card .overlay a, .img-card .overlay button { color: white; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.4); border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .img-card .overlay a:hover, .img-card .overlay button:hover { background: rgba(255,255,255,0.35); }
+    .img-card-body { padding: 10px 12px; }
+    .img-name { font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .img-meta { font-size: 11px; color: var(--muted); }
+
+    /* Badges */
+    .badge-fav  { background: #fff3cd; color: #856404; border-radius: 6px; padding: 2px 8px; font-size: 11px; }
+    .badge-pub  { background: #d4edda; color: #155724; border-radius: 6px; padding: 2px 8px; font-size: 11px; }
+    .badge-tag  { background: #e3f2fd; color: #0d47a1; border-radius: 6px; padding: 2px 6px; font-size: 11px; cursor: pointer; margin: 2px; display: inline-block; }
+
+    /* Buttons */
+    .btn-primary { background: #4c6ef5; border: none; border-radius: 10px; font-weight: 600; }
+    .btn-primary:hover { background: #3b5bdb; }
+    .btn-outline-custom { border: 1.5px solid var(--border); background: var(--card); color: var(--text); border-radius: 10px; padding: 6px 14px; font-size: 13px; font-weight: 500; }
+    .btn-outline-custom:hover { border-color: #4c6ef5; color: #4c6ef5; }
+    .btn-outline-custom.active { background: #4c6ef5; color: white; border-color: #4c6ef5; }
+
+    /* Dark toggle */
+    .dark-toggle { cursor: pointer; font-size: 20px; background: none; border: none; color: var(--text); }
+
+    /* Lightbox */
+    .lightbox { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.92); z-index: 9999; align-items: center; justify-content: center; flex-direction: column; }
+    .lightbox.active { display: flex; }
+    .lightbox img { max-width: 90vw; max-height: 80vh; border-radius: 12px; object-fit: contain; }
+    .lightbox-close { position: absolute; top: 20px; right: 30px; font-size: 36px; color: white; cursor: pointer; background: none; border: none; }
+    .lightbox-zoom { position: absolute; bottom: 30px; display: flex; gap: 12px; }
+    .lightbox-zoom button { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: white; border-radius: 8px; padding: 8px 16px; font-size: 14px; cursor: pointer; }
+    .lightbox-zoom button:hover { background: rgba(255,255,255,0.3); }
+    .lightbox-caption { color: rgba(255,255,255,0.7); font-size: 14px; margin-top: 12px; }
+
+    /* Sidebar */
+    .sidebar { position: sticky; top: 20px; }
+    .album-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 10px; cursor: pointer; margin-bottom: 4px; font-size: 14px; }
+    .album-item:hover { background: var(--bg); }
+    .album-item.active { background: #ebefff; color: #4c6ef5; font-weight: 600; }
+
+    /* Empty state */
+    .empty-state { text-align: center; padding: 80px 20px; }
+    .empty-state .icon { font-size: 64px; }
+    .empty-state h4 { color: var(--text); font-weight: 700; }
+    .empty-state p { color: var(--muted); }
+
+    /* Share modal */
+    .share-url { background: var(--bg); border-radius: 8px; padding: 10px 14px; font-size: 13px; word-break: break-all; color: #4c6ef5; border: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar navbar-expand-lg shadow-sm">
+  <div class="container-fluid px-4">
+    <a class="navbar-brand" href="/">🖼 Image Gallery</a>
+    <div class="ml-auto d-flex align-items-center gap-3" style="gap:12px;">
+      <span class="text-muted" style="font-size:14px;">👤 {{ username }}</span>
+      <button class="dark-toggle" onclick="toggleDark()" title="Toggle dark mode">🌙</button>
+      <a href="{{ url_for('download_all') }}" class="btn btn-outline-custom btn-sm">⬇ Download All</a>
+      <a href="/logout" class="btn btn-sm btn-outline-danger">Logout</a>
+    </div>
+  </div>
+</nav>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox">
+  <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+  <img id="lightbox-img" src="" alt="">
+  <p class="lightbox-caption" id="lightbox-caption"></p>
+  <div class="lightbox-zoom">
+    <button onclick="zoomIn()">🔍 Zoom In</button>
+    <button onclick="zoomOut()">🔎 Zoom Out</button>
+    <button onclick="resetZoom()">↺ Reset</button>
+    <a id="lightbox-download" href="#" class="btn" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:white;border-radius:8px;padding:8px 16px;font-size:14px;text-decoration:none;">⬇ Download</a>
+  </div>
+</div>
+
+<!-- Flash messages -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}
+  <div class="alert alert-{{ category }} alert-dismissible fade show m-3" role="alert">
+    {{ message }}
+    <button type="button" class="close" data-dismiss="alert"><span>&times;</span></button>
+  </div>
+  {% endfor %}
+{% endwith %}
+
+<div class="container-fluid px-4">
+  <div class="row">
+
+    <!-- Sidebar -->
+    <div class="col-lg-2 col-md-3 d-none d-md-block">
+      <div class="sidebar pt-4">
+
+        <!-- Stats -->
+        <div class="stat-card mb-3">
+          <div class="stat-num">{{ total }}</div>
+          <div class="stat-label">Total Images</div>
+        </div>
+        <div class="stat-card mb-3">
+          <div class="stat-num">{{ fav_count }}</div>
+          <div class="stat-label">Favourites ⭐</div>
+        </div>
+
+        <!-- Filter -->
+        <div class="card-custom p-3">
+          <p style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">Filter</p>
+          <a href="/" class="album-item {% if not fav and not selected_album %}active{% endif %}">🏠 All Images</a>
+          <a href="/?fav=1" class="album-item {% if fav %}active{% endif %}">⭐ Favourites</a>
+        </div>
+
+        <!-- Albums -->
+        <div class="card-custom p-3 mt-3">
+          <p style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">Albums</p>
+          {% for album in albums %}
+          <div class="album-item {% if selected_album == album.id|string %}active{% endif %}">
+            <a href="/?album={{ album.id }}" style="text-decoration:none;color:inherit;flex:1;">📁 {{ album.name }}</a>
+            <form action="{{ url_for('delete_album', album_id=album.id) }}" method="POST" style="display:inline">
+              <button type="submit" style="background:none;border:none;color:#e53e3e;font-size:12px;cursor:pointer;">✕</button>
+            </form>
+          </div>
+          {% endfor %}
+          <form action="/album/create" method="POST" class="mt-2">
+            <div class="input-group input-group-sm">
+              <input type="text" name="name" class="form-control" placeholder="New album..." required>
+              <div class="input-group-append">
+                <button class="btn btn-primary btn-sm" type="submit">+</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="col-lg-10 col-md-9">
+
+      <!-- Welcome Banner -->
+      <div class="welcome-banner">
+        <h2>Welcome back, {{ username }}! 👋</h2>
+        <p>Your personal image gallery — upload, organise, and share your memories.</p>
+      </div>
+
+      <!-- Upload Section -->
+      <div class="card-custom">
+        <h5 style="font-weight:700;margin-bottom:16px;">📤 Upload Images</h5>
+        <form action="/uploads" method="POST" enctype="multipart/form-data" id="uploadForm">
+
+          <div class="upload-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+            <div style="font-size:40px;">📁</div>
+            <h5>Drag & Drop images here</h5>
+            <p>or click to browse — supports multiple images</p>
+            <p id="fileCount" style="color:#4c6ef5;font-weight:600;"></p>
+            <input type="file" id="fileInput" name="file" multiple accept="image/*" onchange="updateFileCount(this)">
+          </div>
+
+          <div class="row mt-3">
+            <div class="col-md-4">
+              <label style="font-size:13px;font-weight:600;color:var(--muted);">Caption</label>
+              <input type="text" name="caption" class="form-control form-control-sm" placeholder="Add a caption...">
+            </div>
+            <div class="col-md-4">
+              <label style="font-size:13px;font-weight:600;color:var(--muted);">Tags (comma separated)</label>
+              <input type="text" name="tags" class="form-control form-control-sm" placeholder="nature, travel, food...">
+            </div>
+            <div class="col-md-4">
+              <label style="font-size:13px;font-weight:600;color:var(--muted);">Add to Album</label>
+              <select name="album_id" class="form-control form-control-sm">
+                <option value="">No album</option>
+                {% for album in albums %}
+                <option value="{{ album.id }}">{{ album.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary mt-3 px-4">Upload Images</button>
+        </form>
+      </div>
+
+      <!-- Search & Filter Bar -->
+      <div class="card-custom d-flex flex-wrap align-items-center" style="gap:12px;">
+        <form method="GET" action="/" class="search-box flex-grow-1" style="min-width:200px;">
+          <span class="search-icon">🔍</span>
+          <input type="text" name="q" class="form-control" placeholder="Search images..." value="{{ q }}">
+          {% if selected_album %}<input type="hidden" name="album" value="{{ selected_album }}">{% endif %}
+        </form>
+        <div class="d-flex" style="gap:8px;flex-wrap:wrap;">
+          <a href="/" class="btn-outline-custom {% if not q and not tag and not fav %}active{% endif %}">All</a>
+          <a href="/?fav=1" class="btn-outline-custom {% if fav %}active{% endif %}">⭐ Favs</a>
+        </div>
+      </div>
+
+      <!-- Gallery Header -->
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 style="font-weight:700;margin:0;">
+          🖼 Gallery
+          <span class="badge badge-secondary ml-2">{{ files|length }}</span>
+          {% if q %}<small class="text-muted ml-2">for "{{ q }}"</small>{% endif %}
+          {% if tag %}<small class="text-muted ml-2">tagged "{{ tag }}"</small>{% endif %}
+        </h5>
+      </div>
+
+      <!-- Masonry Gallery -->
+      {% if files %}
+      <div class="masonry">
+        {% for image in files %}
+        <div class="masonry-item">
+          <div class="img-card">
+            <div style="overflow:hidden;">
+              <img src="{{ url_for('uploaded_file', filename=image.filename) }}"
+                   alt="{{ image.filename }}"
+                   onclick="openLightbox('{{ url_for('uploaded_file', filename=image.filename) }}', '{{ image.caption or image.filename }}', '{{ url_for('download', filename=image.filename) }}')">
+            </div>
+            <!-- Hover overlay -->
+            <div class="overlay">
+              <a href="{{ url_for('download', filename=image.filename) }}">⬇</a>
+              <form action="{{ url_for('toggle_favourite', file_id=image.id) }}" method="POST" style="display:inline">
+                <button type="submit">{{ '💛' if image.is_favourite else '🤍' }}</button>
+              </form>
+              <form action="{{ url_for('delete', file_id=image.id) }}" method="POST" style="display:inline" onsubmit="return confirm('Delete?')">
+                <button type="submit">🗑</button>
+              </form>
+              <button onclick="showShare('{{ request.host_url }}share/{{ image.share_token }}', {{ image.id }})">🔗</button>
+            </div>
+
+            <div class="img-card-body">
+              <div class="img-name">{{ image.filename }}</div>
+              <div class="img-meta">
+                {{ (image.file_size / 1024)|int }} KB
+                · {{ image.uploaded_at.strftime('%d %b %Y') }}
+              </div>
+              {% if image.caption %}
+              <div class="img-meta mt-1" style="color:var(--text);">{{ image.caption }}</div>
+              {% endif %}
+              <div class="mt-1">
+                {% if image.is_favourite %}<span class="badge-fav">⭐ Fav</span>{% endif %}
+                {% if image.is_public %}<span class="badge-pub">🌐 Public</span>{% endif %}
+                {% for tag_item in image.tags.split(',') if image.tags %}
+                  {% if tag_item.strip() %}
+                  <a href="/?tag={{ tag_item.strip() }}" class="badge-tag">{{ tag_item.strip() }}</a>
+                  {% endif %}
+                {% endfor %}
+              </div>
+              <!-- Toggle public -->
+              <form action="{{ url_for('toggle_public', file_id=image.id) }}" method="POST" class="mt-2">
+                <button type="submit" style="background:none;border:none;font-size:11px;color:var(--muted);cursor:pointer;padding:0;">
+                  {{ '🔒 Make Private' if image.is_public else '🌐 Make Public' }}
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      {% else %}
+      <div class="empty-state">
+        <div class="icon">📭</div>
+        <h4>No images found</h4>
+        <p>{% if q %}No results for "{{ q }}"{% else %}Upload your first image above!{% endif %}</p>
+      </div>
+      {% endif %}
+
+    </div>
+  </div>
+</div>
+
+<!-- Share Modal -->
+<div class="modal fade" id="shareModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content" style="background:var(--card);border-radius:16px;border:1px solid var(--border);">
+      <div class="modal-header border-0">
+        <h6 class="modal-title font-weight-bold">🔗 Share Image</h6>
+        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:13px;color:var(--muted);">This image must be set to Public to share.</p>
+        <div class="share-url" id="shareUrl"></div>
+        <button class="btn btn-primary btn-sm btn-block mt-3" onclick="copyShare()">📋 Copy Link</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.slim.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  // Dark mode
+  function toggleDark() {
+    const html = document.documentElement;
+    const isDark = html.getAttribute('data-theme') === 'dark';
+    html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+    document.querySelector('.dark-toggle').textContent = isDark ? '🌙' : '☀️';
+    localStorage.setItem('theme', isDark ? 'light' : 'dark');
+  }
+  const savedTheme = localStorage.getItem('theme');
+  if (savedTheme) {
+    document.documentElement.setAttribute('data-theme', savedTheme);
+    document.querySelector('.dark-toggle').textContent = savedTheme === 'dark' ? '☀️' : '🌙';
+  }
+
+  // File count
+  function updateFileCount(input) {
+    const count = input.files.length;
+    document.getElementById('fileCount').textContent = count > 0 ? count + ' file(s) selected' : '';
+  }
+
+  // Drag & drop
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    fileInput.files = e.dataTransfer.files;
+    updateFileCount(fileInput);
+  });
+
+  // Lightbox
+  let zoomLevel = 1;
+  function openLightbox(src, caption, downloadUrl) {
+    const lb = document.getElementById('lightbox');
+    document.getElementById('lightbox-img').src = src;
+    document.getElementById('lightbox-img').style.transform = 'scale(1)';
+    document.getElementById('lightbox-caption').textContent = caption;
+    document.getElementById('lightbox-download').href = downloadUrl;
+    lb.classList.add('active');
+    zoomLevel = 1;
+  }
+  function closeLightbox() {
+    document.getElementById('lightbox').classList.remove('active');
+  }
+  function zoomIn()    { zoomLevel = Math.min(zoomLevel + 0.25, 3); applyZoom(); }
+  function zoomOut()   { zoomLevel = Math.max(zoomLevel - 0.25, 0.5); applyZoom(); }
+  function resetZoom() { zoomLevel = 1; applyZoom(); }
+  function applyZoom() { document.getElementById('lightbox-img').style.transform = `scale(${zoomLevel})`; }
+  document.getElementById('lightbox').addEventListener('click', function(e) {
+    if (e.target === this) closeLightbox();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
+
+  // Share
+  function showShare(url, id) {
+    document.getElementById('shareUrl').textContent = url;
+    $('#shareModal').modal('show');
+  }
+  function copyShare() {
+    const text = document.getElementById('shareUrl').textContent;
+    navigator.clipboard.writeText(text).then(() => alert('Link copied!'));
+  }
+</script>
+</body>
+</html>
